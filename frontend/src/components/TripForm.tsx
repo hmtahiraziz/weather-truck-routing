@@ -130,7 +130,7 @@ export function TripForm({ onSubmit, pending, hasPlan, fieldErrors }: Props) {
 
       <fieldset>
         <legend className="field-label">Weather checkpoint every</legend>
-        <div className="segmented" role="radiogroup">
+        <div className="segmented" role="radiogroup" aria-describedby="interval-hint">
           {INTERVALS.map((n) => (
             <button
               key={n}
@@ -150,6 +150,9 @@ export function TripForm({ onSubmit, pending, hasPlan, fieldErrors }: Props) {
             </button>
           ))}
         </div>
+        <p id="interval-hint" className="mt-1.5 text-xs text-slate-500">
+          Wider spacing is faster but can miss short hazards between checkpoints.
+        </p>
       </fieldset>
 
       <button type="submit" className="btn-primary w-full" disabled={pending}>

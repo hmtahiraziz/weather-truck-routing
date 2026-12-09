@@ -95,6 +95,7 @@ Django REST API ── views (thin) ── presenters (JSON shape)
 | Rain rate | `rain + showers` (liquid, in/hr). The water content of snow is not counted as rain. |
 | Snow rate | Hourly `snowfall`, converted using the units the API reports (it may return cm). |
 | Miles per level | Each checkpoint covers the road **closer to it than to its neighbours**, so the miles add up exactly to the route length. |
+| Checkpoint spacing | Weather is sampled **only at the checkpoints**, as the brief specifies. A hazard shorter than the interval can fall between two checkpoints and be missed. Coarser spacing also stretches whatever a checkpoint sees over more road. Results, and the recommendation, can therefore differ between 10, 25 and 50 mi. Example: a ~20-mile windy stretch west of Denver shows as Severe at 10 mi but falls between the mile-0 and mile-50 checkpoints at 50 mi. 10 mi is the most accurate; 50 mi uses the fewest weather calls. The UI says so under the interval picker. |
 | Ranking order | **No-Travel miles** → Severe miles → High miles → average risk → travel time. The brief does not rank No Travel, but it is strictly worse than Severe, so it comes first. |
 | Ties | Differences under 0.5 mi, 0.01 average risk or 60 s count as ties, so floating-point noise never decides. |
 | Average risk | Distance-weighted mean of the 0–4 score (Low = 0 … No Travel = 4). |
@@ -163,6 +164,7 @@ Required environment variables: `DJANGO_SECRET_KEY`, `ALLOWED_HOSTS` and `CSRF_T
 - **Weather API quota.** The free Open-Meteo tier counts each location in a batch. Snapping and caching keep a plan plus heatmap to a few hundred location-calls. Heavy use would need the commercial tier.
 - **Distinct alternatives.** Some origin/destination pairs have only two genuinely different corridors. The third option may then share a lot of road with another one (the UI labels it "alternative via waypoint").
 - **Next steps:**
+  - cross-check every trip at 10 mi in the background and warn when a coarser interval missed a hazard (e.g. "checking every 10 mi finds 20 Severe miles this interval missed")
   - suggest a safer departure time by re-scoring at +2, +4 and +6 h (the weather is already cached)
   - optional hours-of-service breaks in ETAs
   - a clearly labelled simulated-storm scenario, to demonstrate the load rules on calm days
