@@ -1,0 +1,21 @@
+# Render blueprint. Use a paid instance type: free instances sleep and the
+# first visit after idle takes ~50 s, which is a poor first impression.
+services:
+  - type: web
+    name: weather-truck-routing
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/health
+    envVars:
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: ALLOWED_HOSTS
+        value: .onrender.com
+      - key: HERE_API_KEY
+        sync: false
+      - key: REDIS_URL
+        fromService: { type: redis, name: truck-routing-cache, property: connectionString }
+  - type: redis
+    name: truck-routing-cache
+    plan: starter
+    ipAllowList: []
