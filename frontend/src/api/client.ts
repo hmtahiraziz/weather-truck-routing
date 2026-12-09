@@ -58,8 +58,16 @@ export const api = {
   planTrip: (req: PlanRequest, signal?: AbortSignal): Promise<Plan> =>
     request(PlanSchema, "/api/trips/plan", { method: "POST", body: JSON.stringify(req), signal }),
 
-  heatmap: (tripId: string, signal?: AbortSignal): Promise<Heatmap> =>
-    request(HeatmapSchema, `/api/trips/${encodeURIComponent(tripId)}/heatmap`, { signal }),
+  /** The request carries the route lines, so any backend instance can answer it. */
+  heatmap: (plan: Plan, signal?: AbortSignal): Promise<Heatmap> =>
+    request(HeatmapSchema, "/api/heatmap", {
+      method: "POST",
+      body: JSON.stringify({
+        routes: plan.routes.map((r) => r.polyline),
+        load_weight_lb: plan.load_weight_lb,
+      }),
+      signal,
+    }),
 
   suggest: async (q: string, signal?: AbortSignal): Promise<Place[]> =>
     (await request(GeocodeSchema, `/api/geocode/suggest?q=${encodeURIComponent(q)}`, { signal })).results,

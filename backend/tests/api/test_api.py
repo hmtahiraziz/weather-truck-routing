@@ -74,9 +74,13 @@ def test_interval_controls_checkpoint_spacing(client):
         assert miles[1] == interval
 
 
+def heatmap_body(plan, weight=42_000):
+    return {"routes": [r["polyline"] for r in plan["routes"]], "load_weight_lb": weight}
+
+
 def test_heatmap_for_planned_trip(client):
     d = client.post("/api/trips/plan", body(), format="json").json()
-    h = client.get(f"/api/trips/{d['trip_id']}/heatmap").json()
+    h = client.post("/api/heatmap", heatmap_body(d), format="json").json()
     assert len(h["hours"]) == 49
     n = len(h["points"])
     assert 0 < n <= 320
@@ -85,8 +89,34 @@ def test_heatmap_for_planned_trip(client):
         assert all(len(row) == n for row in h["metrics"][metric])
 
 
-def test_heatmap_unknown_trip_is_404(client):
-    assert client.get("/api/trips/nope/heatmap").status_code == 404
+def test_heatmap_needs_no_server_state(client):
+    """Works with an empty cache, e.g. on a different serverless instance than the plan."""
+    from django.core.cache import cache
+
+    d = client.post("/api/trips/plan", body(), format="json").json()
+    cache.clear()
+    assert client.post("/api/heatmap", heatmap_body(d), format="json").status_code == 200
+
+
+def test_heatmap_risk_uses_the_load(client):
+    d = client.post("/api/trips/plan", body(), format="json").json()
+    heavy = client.post("/api/heatmap", heatmap_body(d, 42_000), format="json").json()
+    light = client.post("/api/heatmap", heatmap_body(d, 20_000), format="json").json()
+    assert max(max(v or 0 for v in row) for row in heavy["metrics"]["risk"]) == 3  # 40 mph + >40k lb
+    assert max(max(v or 0 for v in row) for row in light["metrics"]["risk"]) == 2
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"routes": [], "load_weight_lb": 1000},
+        {"routes": [[[0, 0]]], "load_weight_lb": 1000},
+        {"routes": [[[0, 0], [200, 0]]], "load_weight_lb": 1000},
+        {"routes": [[[0, 0], [1, 1]]] * 4, "load_weight_lb": 1000},
+    ],
+)
+def test_heatmap_validation(client, bad):
+    assert client.post("/api/heatmap", bad, format="json").status_code == 400
 
 
 @pytest.mark.parametrize(

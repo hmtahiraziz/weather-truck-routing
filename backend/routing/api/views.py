@@ -1,24 +1,26 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import time
 
 from django.conf import settings
 from django.core.cache import cache
-from rest_framework import status
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from routing.domain.geometry import cumulative_miles
+from routing.domain.models import RouteGeometry
 from routing.domain.risk_rules import rules_as_dict
 from routing.services import container
 from routing.services.heatmap import build_heatmap
 from routing.services.trip_planner import plan_trip
 
 from .presenters import present_heatmap, present_plan
-from .serializers import GeocodeQuerySerializer, PlanRequestSerializer
+from .serializers import GeocodeQuerySerializer, HeatmapRequestSerializer, PlanRequestSerializer
 
 log = logging.getLogger(__name__)
 
@@ -69,19 +71,30 @@ class PlanView(APIView):
 
 
 class HeatmapView(APIView):
-    def get(self, request: Request, trip_id: str) -> Response:
-        trip = cache.get(f"trip:{trip_id}")
-        if trip is None:
-            return Response(
-                {"detail": "Trip not found or expired. Plan the trip again."},
-                status=status.HTTP_404_NOT_FOUND,
-            )
-        key = f"heatmap:{trip_id}:{int(time.time() // 3600)}"
+    throttle_classes = (ScopedRateThrottle,)
+    throttle_scope = "plan"
+
+    def post(self, request: Request) -> Response:
+        ser = HeatmapRequestSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        routes_in = ser.validated_data["routes"]
+        weight = ser.validated_data["load_weight_lb"]
+
+        # Same corridor + load + hour → same heatmap, whichever trip asked for it.
+        digest = hashlib.sha1(
+            json.dumps([routes_in, round(weight, -2)], separators=(",", ":")).encode()
+        ).hexdigest()
+        key = f"heatmap:{digest}:{int(time.time() // 3600)}"
         payload = cache.get(key)
         if payload is None:
+            routes = []
+            for line in routes_in:
+                coords = [(lat, lon) for lon, lat in line]
+                cum = cumulative_miles(coords)
+                routes.append(RouteGeometry(coords=coords, cum_miles=cum, cum_seconds=[0.0] * len(cum)))
             heatmap = build_heatmap(
-                trip["routes"],
-                trip["load_weight_lb"],
+                routes,
+                weight,
                 container.weather_provider(),
                 buffer_miles=settings.HEATMAP_BUFFER_MILES,
                 max_points=settings.HEATMAP_MAX_POINTS,

@@ -7,5 +7,5 @@ urlpatterns = [
     path("rules", views.RulesView.as_view()),
     path("geocode/suggest", views.GeocodeView.as_view()),
     path("trips/plan", views.PlanView.as_view()),
-    path("trips/<str:trip_id>/heatmap", views.HeatmapView.as_view()),
+    path("heatmap", views.HeatmapView.as_view()),
 ]

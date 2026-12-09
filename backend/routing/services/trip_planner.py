@@ -8,7 +8,6 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
-from django.conf import settings
 from django.core.cache import cache
 
 from routing.domain.checkpoints import plan_checkpoints
@@ -143,10 +142,5 @@ def plan_trip(
         no_safe_route=no_safe_route(ordered),
         provider=routing.name,
         warnings=warnings,
-    )
-    cache.set(
-        f"trip:{plan.trip_id}",
-        {"routes": routes, "load_weight_lb": req.load_weight_lb},
-        settings.TRIP_CACHE_TTL_S,
     )
     return plan

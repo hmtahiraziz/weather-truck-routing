@@ -23,7 +23,7 @@ export default function App() {
 
   const heatmap = useQuery({
     queryKey: ["heatmap", current?.trip_id],
-    queryFn: ({ signal }) => api.heatmap(current!.trip_id, signal),
+    queryFn: ({ signal }) => api.heatmap(current!, signal),
     enabled: !!current,
     staleTime: 30 * 60_000,
     retry: 1,
@@ -80,7 +80,7 @@ export default function App() {
           </div>
         )}
         {/* Below the map on phones, floating over it on wider screens. */}
-        <div className="p-2 md:absolute md:bottom-9 md:left-4 md:w-[34rem] md:p-0">
+        <div className="p-2 md:absolute md:right-4 md:bottom-9 md:left-4 md:max-w-[34rem] md:p-0">
           <ForecastPanel
             heatmap={heatmap.data}
             loading={heatmap.isFetching}

@@ -62,7 +62,7 @@ There are 110 backend tests and 14 frontend tests. CI (`.github/workflows/ci.yml
 
 ```
 React (Vite, TS, MapLibre GL)
-   │  POST /api/trips/plan            GET /api/trips/{id}/heatmap
+   │  POST /api/trips/plan            POST /api/heatmap
    ▼
 Django REST API ── views (thin) ── presenters (JSON shape)
    │
@@ -82,7 +82,7 @@ Django REST API ── views (thin) ── presenters (JSON shape)
 3. **Weather.** All checkpoints on all routes go to Open-Meteo in **one batched pass**. Points are snapped to a 0.05° grid (~3.5 mi, the forecast model's resolution), so shared road between routes is fetched once. Each value is **linearly interpolated between the two forecast hours** around the checkpoint's ETA.
 4. **Risk.** See the rules below.
 5. **Ranking.** Routes are ranked lexicographically. The UI states the criterion that decided each comparison, e.g. *"vs Route A: fewer Severe miles (0 vs 25)"*.
-6. **Heatmap.** A regular grid covers the corridor within 30 mi of any route, with spacing adapted to stay under about 320 points. The full 49-hour forecast for every point is computed once (risk, using the trip's load, plus raw wind, rain and snow) and sent in compact column form.
+6. **Heatmap.** The browser sends the 3 route lines and the load to `POST /api/heatmap`. A regular grid covers the corridor within 30 mi of any route, with spacing adapted to stay under about 320 points. The full 49-hour forecast for every point is computed once (risk, using the trip's load, plus raw wind, rain and snow) and sent in compact column form. The request carries everything it needs, so the server keeps **no per-trip state** and any instance (including a serverless function) can answer it.
 
 ## Assumptions and interpretations
 
@@ -138,7 +138,7 @@ Other details:
 | Method | Path | Notes |
 |---|---|---|
 | `POST` | `/api/trips/plan` | `{origin:{label,lat,lon}, destination, departure_at (ISO), load_weight_lb (1–80,000), interval_miles (10/25/50)}` |
-| `GET` | `/api/trips/{trip_id}/heatmap` | `{hours[49], points[[lon,lat]], metrics:{risk,wind,rain,snow}[hour][point]}` |
+| `POST` | `/api/heatmap` | `{routes: [[[lon,lat],…]] (1–3 lines), load_weight_lb}` → `{hours[49], points[[lon,lat]], metrics:{risk,wind,rain,snow}[hour][point]}` |
 | `GET` | `/api/geocode/suggest?q=` | Place autocomplete |
 | `GET` | `/api/rules` | The risk table and load rules as data |
 | `GET` | `/api/health` | Health check |
@@ -155,6 +155,8 @@ The `Dockerfile` builds the React app and serves it from Django through WhiteNoi
 Use an **always-on** instance. Free tiers that sleep make the first visit take about 50 s.
 
 Required environment variables: `DJANGO_SECRET_KEY`, `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS`. See `.env.example` for the full list.
+
+**Vercel:** the repo also deploys as a Vercel multi-service project, with the Django backend at `/api` and the Vite frontend at `/`. The API is stateless, so serverless instances don't need a shared cache. Set `ALLOWED_HOSTS=.vercel.app` (plus any custom domain) and `DJANGO_SECRET_KEY` on the backend service.
 
 ## Limitations and next steps
 

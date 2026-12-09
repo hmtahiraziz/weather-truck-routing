@@ -40,3 +40,29 @@ class PlanRequestSerializer(serializers.Serializer):
 
 class GeocodeQuerySerializer(serializers.Serializer):
     q = serializers.CharField(min_length=2, max_length=200, trim_whitespace=True)
+
+
+MAX_ROUTE_POINTS = 5000
+
+
+class HeatmapRequestSerializer(serializers.Serializer):
+    """The heatmap request carries the (display) route lines itself, so the
+    server keeps no per-trip state and any instance can answer it."""
+
+    routes = serializers.ListField(
+        child=serializers.ListField(
+            child=serializers.ListField(child=serializers.FloatField(), min_length=2, max_length=2),
+            min_length=2,
+            max_length=MAX_ROUTE_POINTS,
+        ),
+        min_length=1,
+        max_length=3,
+    )
+    load_weight_lb = serializers.FloatField(min_value=1, max_value=MAX_LOAD_LB)
+
+    def validate_routes(self, routes: list[list[list[float]]]) -> list[list[list[float]]]:
+        for line in routes:
+            for lon, lat in line:
+                if not (-180 <= lon <= 180 and -90 <= lat <= 90):
+                    raise serializers.ValidationError("Coordinates must be [lon, lat] in degrees.")
+        return routes
